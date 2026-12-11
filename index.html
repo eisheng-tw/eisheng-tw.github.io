@@ -1809,7 +1809,7 @@ function embeddedPhoto(code, name){
    through Drive's thumbnail endpoint than the uc?export=view form. */
 function photoSrc(photo){
   if(!photo) return "";
-  if(photo.indexOf("http") !== 0) return "assets/" + photo;
+  if(photo.indexOf("http") !== 0) return photo;
   if(photo.indexOf("drive.google.com") !== -1){
     var m = photo.match(/\/file\/d\/([\w-]+)/) || photo.match(/[?&]id=([\w-]+)/);
     if(m) return "https://drive.google.com/thumbnail?id=" + m[1] + "&sz=w1200";
