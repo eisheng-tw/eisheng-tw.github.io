@@ -1906,24 +1906,35 @@ function sheetToProducts(text){
 }
 
 function loadSheet(){
-  if(!window.fetch) return;
-  var ctrl = ("AbortController" in window) ? new AbortController() : null;
-  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 6000) : null;
-  fetch(SHEET_CSV, ctrl ? { signal: ctrl.signal } : {})
-    .then(function(r){
-      if(timer) clearTimeout(timer);
-      if(!r.ok) throw new Error("sheet unavailable");
-      return r.text();
-    })
-    .then(function(text){
-      var items = sheetToProducts(text);
-      if(items.length){
-        PRODUCTS = items;
+  var cb = "__sheetCb" + Date.now();
+  var timer = setTimeout(function(){ cleanup(); }, 8000);
+  function cleanup(){ clearTimeout(timer); try{ delete window[cb]; }catch(e){ window[cb]=undefined; } }
+  window[cb] = function(resp){
+    cleanup();
+    try{
+      var table = resp.table, cols = table.cols.map(function(c){ return c.label; });
+      var ci = { cat: cols.indexOf("分類"), name: cols.indexOf("品名"), code: cols.indexOf("品號"),
+                 spec: cols.indexOf("規格"), desc: cols.indexOf("說明"), photo: cols.indexOf("照片網址"),
+                 status: cols.indexOf("上架狀態") };
+      if(ci.cat === -1 || ci.name === -1) return;
+      function cell(r, idx){ if(idx===-1||!r.c[idx]||r.c[idx].v===null) return ""; return String(r.c[idx].v).trim(); }
+      var items = [];
+      table.rows.forEach(function(r){
+        var name = cell(r, ci.name); if(!name) return;
+        if(ci.status !== -1 && cell(r, ci.status) !== "上架") return;
+        var code = cell(r, ci.code), photoUrl = cell(r, ci.photo);
+        items.push({ category: cell(r, ci.cat) || "其他烤漆材料", name: name, code: code,
+          spec: cell(r, ci.spec), desc: cell(r, ci.desc), photo: photoUrl || embeddedPhoto(code, name) });
+      });
+      if(items.length){ PRODUCTS = items;
         if(state.cat && !items.some(function(p){ return p.category === state.cat; })) state.cat = null;
-        renderCatalog();
-      }
-    })
-    .catch(function(){ /* keep built-in products */ });
+        renderCatalog(); }
+    }catch(e){}
+  };
+  var sc = document.createElement("script");
+  sc.src = "https://docs.google.com/spreadsheets/d/1UBwaJhZ2fNhNjEcxPC3q5SaCzWB5bQyjMX2wkler1FM/gviz/tq?tqx=out:json;responseHandler:" + cb + "&gid=0&_=" + Date.now();
+  sc.onerror = cleanup;
+  document.head.appendChild(sc);
 }
 
 /* ---------- hash router: one section per page ---------- */
